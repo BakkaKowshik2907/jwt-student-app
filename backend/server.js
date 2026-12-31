@@ -31,73 +31,51 @@ async function initializeUser() {
     });
 }
  
-// POST /api/login - public login endpoint
-app.post("/api/login", async (req, res) => {
-    const { username, password } = req.body;
- 
-    const user = users.find(u => u.username === username);
- 
-    if (!user) {
-        return res.status(401).json({
-            message: "Invalid username or password"
+
+app.post("/api/students", verifyToken, (req, res) => {
+    const { name, course } = req.body;
+
+    if (
+        typeof name !== "string" ||
+        typeof course !== "string" ||
+        !name.trim() ||
+        !course.trim()
+    ) {
+        return res.status(400).json({
+            message: "Name and course are required"
         });
     }
- 
-    const validPassword = await bcrypt.compare(
-        password,
-        user.password
+
+    // Normalize values to prevent case and space differences
+    const cleanName = name.trim().toLowerCase();
+    const cleanCourse = course.trim().toLowerCase();
+
+    // Check for an existing student with the same name and course
+    const duplicate = students.some(student =>
+        student.name.trim().toLowerCase() === cleanName &&
+        student.course.trim().toLowerCase() === cleanCourse
     );
- 
-    if (!validPassword) {
-        return res.status(401).json({
-            message: "Invalid username or password"
+
+    if (duplicate) {
+        return res.status(409).json({
+            message: "Duplicate student record! This student already exists."
         });
     }
- 
-    const token = jwt.sign(
-        {
-            id: user.id,
-            username: user.username
-        },
-        process.env.JWT_SECRET,
-        {
-            expiresIn: process.env.JWT_EXPIRES_IN || "1h"
-        }
-    );
- 
-    res.json({
-        message: "Login successful",
-        token: token,
-        username: user.username
+
+    const newStudent = {
+        id: Date.now(),
+        name: name.trim(),
+        course: course.trim()
+    };
+
+    students.push(newStudent);
+
+    return res.status(201).json({
+        message: "Student added successfully",
+        student: newStudent
     });
 });
- 
-// JWT authentication middleware
-function verifyToken(req, res, next) {
-    const authHeader = req.headers.authorization;
- 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({
-            message: "Access denied. Token missing."
-        });
-    }
- 
-    const token = authHeader.split(" ")[1];
- 
-    try {
-        const decoded = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
- 
-        req.user = decoded;
-        next();
-    } catch (error) {
-        return res.status(403).json({
-            message: "Invalid or expired token"
-        });
-    }
-}
+
  
 // GET /api/students - protected endpoint
 app.get("/api/students", verifyToken, (req, res) => {
