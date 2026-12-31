@@ -32,11 +32,15 @@ function App() {
             setMessage("Login successful!");
  
             await fetchStudents(receivedToken);
-        } catch (error) {
-            setMessage(
-                error.response?.data?.message || "Login failed"
-            );
-        }
+       } catch (error) {
+    console.error("Login error:", error);
+
+    setMessage(
+        error.response?.data?.message ||
+        error.message ||
+        "Login failed"
+    );
+}
     };
  
     // Call a protected API with the Bearer token
